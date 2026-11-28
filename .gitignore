@@ -2,4 +2,5 @@
 .idea/
 /bw
 /bitwarden/
+/deploy/.build/
 *.vault.json
