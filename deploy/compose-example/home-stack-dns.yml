@@ -1,0 +1,34 @@
+# Pi Hole Stack - rpi4 / rpi5
+services:
+
+  pihole:
+    image: pihole/pihole:latest
+    restart: unless-stopped
+    container_name: pihole
+    hostname: '${hostname}'
+    group_add:
+      - "5001"
+    ports:
+      - "53:53/tcp"
+      - "53:53/udp"
+      - "8080:80/tcp"
+    environment:
+      TZ: '${timezone}'
+      WEBPASSWORD_FILE: pihole_webpasswd
+      FTLCONF_dns_listeningMode: 'all'
+      FTLCONF_dns_hosts: |-
+        10.0.0.15 rpi5
+        10.0.0.14 rpi4
+    volumes:
+      - 'pihole:/etc/pihole'
+    secrets:
+      - pihole_webpasswd
+
+volumes:
+
+  pihole:
+    driver: local
+
+secrets:
+  pihole_webpasswd:
+    file: /dev/shm/homelab-wallet/secrets/pihole/WEBPASSWORD

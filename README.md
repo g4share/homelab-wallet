@@ -111,14 +111,19 @@ Ansible copies this file to /var/lib/bitwarden/config.json on the target machine
 
 Do not put credential values in this JSON, inventory, or site.yml. On first deployment, Ansible prompts for the Bitwarden API client ID, client secret, and master password, encrypts them with systemd-creds, and stores them under /etc/credstore.encrypted. systemd provides the decrypted credential files to the app at runtime through CREDENTIALS_DIRECTORY.
 
-### 6. Create the container access group once
+### 6. Create container access users and groups once
 
-If a container needs access to secret files, create its non-login user and group on the target machine before deploying. Match the host UID:GID to the container UID:GID. For the [beszel-agent.yml](deploy/compose-example/beszel-agent.yml) example, run these commands from the Mac:
+Create a separate non-login host user and group for each container that needs secret access. The helper reserves IDs 5000–5999. For containers configured with a specific runtime UID:GID, use the matching IDs. The [beszel-agent.yml](deploy/compose-example/beszel-agent.yml) example uses `5000:5000`.
+
+The [home-stack-dns.yml](deploy/compose-example/home-stack-dns.yml) example keeps Pi-hole's default container user and adds GID 5001 as a supplementary group with `group_add`. Create the matching host account and group as well. This lets Pi-hole read its password file without changing the image's runtime user.
+
+Run these commands from the Mac:
 
     scp deploy/ansible/add-container-user.sh gmunteanu@10.0.0.14:~/add-container-user.sh
     ssh -t gmunteanu@10.0.0.14 'sudo bash ~/add-container-user.sh dock-beszel-agent 5000'
+    ssh -t gmunteanu@10.0.0.14 'sudo bash ~/add-container-user.sh dock-pihole 5001'
 
-The [beszel-agent.yml](deploy/compose-example/beszel-agent.yml) Compose example uses UID:GID 5000:5000. The host configuration grants group dock-beszel-agent read access to the secret file, and the systemd service has that supplementary group. Create a separate group for each container that needs different secrets. The Ansible playbook does not deploy this example automatically.
+The host output configuration grants each group read access only to its own secret files. The [homelab-wallet.service](deploy/ansible/roles/homelab_wallet/files/homelab-wallet.service) unit lists both groups as supplementary groups so the Go app can set file ownership. Pi-hole's password file uses mode `0240` and directory mode `0710`: the `bitwarden` owner can update the file, `dock-pihole` can read it, and unrelated users have no access. The Ansible playbook does not deploy these container examples automatically.
 
 The target machine must be reachable over SSH, allow sudo, have Python and internet access, and run systemd 250 or newer. The current target has no usable TPM. Without TPM binding, someone with access to the system disk may obtain both the systemd host key and encrypted credentials. The running root account can read credentials supplied to the service.
 
