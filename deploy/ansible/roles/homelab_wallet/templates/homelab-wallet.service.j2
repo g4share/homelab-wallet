@@ -7,7 +7,7 @@ After=network-online.target
 Type=oneshot
 User=bitwarden
 Group=bitwarden
-SupplementaryGroups=dock-beszel-agent dock-pihole
+SupplementaryGroups={{ homelab_wallet_supplementary_groups | join(' ') }}
 WorkingDirectory=/var/lib/bitwarden
 Environment=HOME=/var/lib/bitwarden
 Environment=HOMELAB_WALLET_LOG_LEVEL=debug

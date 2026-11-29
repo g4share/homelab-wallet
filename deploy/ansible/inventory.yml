@@ -4,3 +4,15 @@ all:
       ansible_host: 10.0.0.14
       ansible_user: gmunteanu
       bitwarden_cli_asset: bw-bit-linux-arm64-2026.11.0
+      homelab_wallet_supplementary_groups:
+        - dock-beszel-agent
+        - dock-pihole
+    rpi5:
+      ansible_host: 10.0.0.15
+      ansible_user: gmunteanu
+      bitwarden_cli_asset: bw-bit-linux-arm64-2026.11.0
+      homelab_wallet_supplementary_groups:
+        - dock-beszel-agent
+        - dock-pihole
+        - dock-cloudflared
+

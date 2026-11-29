@@ -117,13 +117,15 @@ Create a separate non-login host user and group for each container that needs se
 
 The [home-stack-dns.yml](deploy/compose-example/home-stack-dns.yml) example keeps Pi-hole's default container user and adds GID 5001 as a supplementary group with `group_add`. Create the matching host account and group as well. This lets Pi-hole read its password file without changing the image's runtime user.
 
+For another container, choose an unused ID, create its host user and group with the helper, add the numeric GID to the container's Compose `group_add`, and add the group name to that host's `homelab_wallet_supplementary_groups` in the inventory. Set the output URI's `group`, `mode`, and `dir_mode` options to grant the container group read access.
+
 Run these commands from the Mac:
 
     scp deploy/ansible/add-container-user.sh gmunteanu@10.0.0.14:~/add-container-user.sh
     ssh -t gmunteanu@10.0.0.14 'sudo bash ~/add-container-user.sh dock-beszel-agent 5000'
     ssh -t gmunteanu@10.0.0.14 'sudo bash ~/add-container-user.sh dock-pihole 5001'
 
-The host output configuration grants each group read access only to its own secret files. The [homelab-wallet.service](deploy/ansible/roles/homelab_wallet/files/homelab-wallet.service) unit lists both groups as supplementary groups so the Go app can set file ownership. Pi-hole's password file uses mode `0240` and directory mode `0710`: the `bitwarden` owner can update the file, `dock-pihole` can read it, and unrelated users have no access. The Ansible playbook does not deploy these container examples automatically.
+The host output configuration grants each group read access only to its own secret files. Ansible renders the [homelab-wallet.service.j2](deploy/ansible/roles/homelab_wallet/templates/homelab-wallet.service.j2) unit with the supplementary groups configured for each host, so the Go app can set file ownership. Pi-hole's password file uses mode `0240` and directory mode `0710`: the `bitwarden` owner can update the file, `dock-pihole` can read it, and unrelated users have no access. The Ansible playbook does not deploy these container examples automatically.
 
 The target machine must be reachable over SSH, allow sudo, have Python and internet access, and run systemd 250 or newer. The current target has no usable TPM. Without TPM binding, someone with access to the system disk may obtain both the systemd host key and encrypted credentials. The running root account can read credentials supplied to the service.
 
@@ -132,6 +134,10 @@ The target machine must be reachable over SSH, allow sudo, have Python and inter
 From the repository root on the control machine (Mac):
 
     ansible-playbook -i deploy/ansible/inventory.yml --ask-pass --ask-become-pass deploy/ansible/site.yml
+
+The playbook targets every host in the inventory by default. To deploy to only one host, add `--limit` with its inventory name. For example, to deploy only to RPi5:
+
+    ansible-playbook -i deploy/ansible/inventory.yml --limit rpi5 --ask-pass --ask-become-pass deploy/ansible/site.yml
 
 Ansible asks for the SSH and sudo passwords. It prompts for each Bitwarden credential only if its encrypted file is missing. To replace the encrypted credentials, add -e force_credentials=true:
 

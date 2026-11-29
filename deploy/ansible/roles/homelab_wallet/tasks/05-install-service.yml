@@ -1,7 +1,7 @@
 ---
 - name: Install the Homelab Wallet systemd unit
-  ansible.builtin.copy:
-    src: homelab-wallet.service
+  ansible.builtin.template:
+    src: homelab-wallet.service.j2
     dest: /etc/systemd/system/homelab-wallet.service
     owner: root
     group: root
