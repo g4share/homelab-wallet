@@ -1,0 +1,83 @@
+---
+- name: Get the selected Homelab Wallet release from GitHub
+  ansible.builtin.uri:
+    url: "https://api.github.com/repos/g4share/homelab-wallet/releases/{{ 'latest' if homelab_wallet_release_tag == 'latest' else 'tags/' ~ homelab_wallet_release_tag }}"
+    method: GET
+    return_content: true
+    status_code: 200
+    headers:
+      Accept: application/vnd.github+json
+      User-Agent: homelab-wallet-ansible
+  register: homelab_wallet_release
+
+- name: Resolve the Homelab Wallet release tag
+  ansible.builtin.set_fact:
+    homelab_wallet_resolved_release_tag: "{{ homelab_wallet_release.json.tag_name }}"
+
+- name: Set the Homelab Wallet release archive name
+  ansible.builtin.set_fact:
+    homelab_wallet_release_archive: "homelab-wallet_{{ homelab_wallet_resolved_release_tag }}_{{ homelab_wallet_target_os }}_{{ homelab_wallet_target_arch }}.tar.gz"
+
+- name: Download the GitHub release checksum manifest
+  ansible.builtin.get_url:
+    url: "https://github.com/g4share/homelab-wallet/releases/download/{{ homelab_wallet_resolved_release_tag }}/SHA256SUMS"
+    dest: "{{ bitwarden_home }}/SHA256SUMS"
+    owner: "{{ bitwarden_user }}"
+    group: "{{ bitwarden_group }}"
+    mode: '0600'
+
+- name: Read the GitHub release checksum manifest
+  ansible.builtin.slurp:
+    src: "{{ bitwarden_home }}/SHA256SUMS"
+  register: homelab_wallet_checksum_manifest
+
+- name: Find the checksum entry for the {{ homelab_wallet_target_os | capitalize }} {{ homelab_wallet_target_arch | upper }} archive
+  ansible.builtin.set_fact:
+    homelab_wallet_checksum_matches: >-
+      {{
+        (homelab_wallet_checksum_manifest.content | b64decode).splitlines()
+        | select('search', '^[0-9a-fA-F]{64}  ' ~ (homelab_wallet_release_archive | regex_escape) ~ '$')
+        | list
+      }}
+
+- name: Extract the {{ homelab_wallet_target_os | capitalize }} {{ homelab_wallet_target_arch | upper }} archive checksum
+  ansible.builtin.set_fact:
+    homelab_wallet_release_checksum: "{{ (homelab_wallet_checksum_matches | first | default('')).split() | first | default('') }}"
+
+- name: Require a matching SHA-256 checksum entry
+  ansible.builtin.assert:
+    that:
+      - homelab_wallet_checksum_matches | length == 1
+      - homelab_wallet_release_checksum is match('^[0-9a-fA-F]{64}$')
+    fail_msg: "The GitHub SHA256SUMS file does not contain exactly one valid checksum for {{ homelab_wallet_release_archive }}."
+
+- name: Download the verified Homelab Wallet {{ homelab_wallet_target_os | capitalize }} {{ homelab_wallet_target_arch | upper }} release archive
+  ansible.builtin.get_url:
+    url: "https://github.com/g4share/homelab-wallet/releases/download/{{ homelab_wallet_resolved_release_tag }}/{{ homelab_wallet_release_archive }}"
+    dest: "{{ bitwarden_home }}/{{ homelab_wallet_release_archive }}"
+    checksum: "sha256:{{ homelab_wallet_release_checksum }}"
+    owner: "{{ bitwarden_user }}"
+    group: "{{ bitwarden_group }}"
+    mode: '0600'
+
+- name: Extract the Homelab Wallet release archive
+  ansible.builtin.unarchive:
+    src: "{{ bitwarden_home }}/{{ homelab_wallet_release_archive }}"
+    dest: "{{ bitwarden_home }}"
+    remote_src: true
+
+- name: Set ownership and executable permissions on the Homelab Wallet app
+  ansible.builtin.file:
+    path: "{{ bitwarden_home }}/homelab-wallet"
+    state: file
+    owner: "{{ bitwarden_user }}"
+    group: "{{ bitwarden_group }}"
+    mode: '0755'
+
+- name: Remove the Homelab Wallet release files
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - "{{ bitwarden_home }}/{{ homelab_wallet_release_archive }}"
+    - "{{ bitwarden_home }}/SHA256SUMS"

@@ -10,7 +10,11 @@
     bitwarden_home: /var/lib/bitwarden
     bitwarden_shell: /usr/sbin/nologin
     bitwarden_home_mode: '0750'
-    homelab_wallet_build_dir: "{{ playbook_dir }}/../.build"
+    homelab_wallet_release_tag: latest
+    homelab_wallet_target_os: linux
+    homelab_wallet_target_arch: arm64
+    homelab_wallet_build_from_source: false
+    homelab_wallet_build_dir: "{{ playbook_dir }}/.build"
     force_credentials: false
 
   roles:
